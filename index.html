@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>QBA Live — Googly-Eye Assessment</title>
+<style>
+  :root{
+    --ink:#16202a; --ink-soft:#4a5a67; --line:#c7d0d6; --line-soft:#e2e8ec;
+    --paper:#f5f7f8; --card:#ffffff; --accent:#0e7c86; --accent-deep:#0a5c64;
+    --warn:#b4472b; --ok:#2f7d4f;
+    /* quadrant tints for the map */
+    --q-ph:#fbf3e6; /* positive-high  (upper right) */
+    --q-nh:#f7e8e6; /* negative-high  (upper left)  */
+    --q-nl:#eceef0; /* negative-low   (lower left)  */
+    --q-pl:#e9f2ef; /* positive-low   (lower right) */
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink); background:var(--paper); -webkit-text-size-adjust:100%;
+    line-height:1.4;
+  }
+  .wrap{max-width:720px; margin:0 auto; padding:16px 16px 120px;}
+  .wrap.admin{max-width:1040px;}
+  header.top{
+    display:flex; align-items:baseline; justify-content:space-between; gap:12px;
+    padding:14px 0 10px; border-bottom:1px solid var(--line-soft); margin-bottom:14px;
+  }
+  .brand{font-weight:800; letter-spacing:-.02em; font-size:19px}
+  .brand .eye{display:inline-block; transform:translateY(2px); margin-right:6px}
+  .sub{color:var(--ink-soft); font-size:12.5px; letter-spacing:.02em}
+  a.mode{font-size:12px; color:var(--accent-deep); text-decoration:none; border:1px solid var(--line); padding:5px 10px; border-radius:999px; white-space:nowrap}
+  a.mode:hover{background:#fff}
+
+  .card{background:var(--card); border:1px solid var(--line-soft); border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 1px 2px rgba(16,32,42,.04)}
+  h1{font-size:18px; margin:.2em 0 .5em}
+  h2{font-size:14px; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-soft); margin:.2em 0 .8em}
+  p.lede{color:var(--ink-soft); font-size:14px; margin:.3em 0 0}
+  label.fld{display:block; font-size:12px; color:var(--ink-soft); margin:0 0 5px; letter-spacing:.02em}
+  input[type=text],input[type=url]{width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px; font-size:15px; background:#fff; outline:none}
+  input:focus{border-color:var(--accent)}
+  button{font-family:inherit; cursor:pointer; border-radius:10px; border:1px solid transparent; font-size:14px; font-weight:600; padding:10px 16px}
+  .btn-primary{background:var(--accent); color:#fff}
+  .btn-primary:hover{background:var(--accent-deep)}
+  .btn-primary:disabled{background:#9fb4b7; cursor:not-allowed}
+  .btn-ghost{background:#fff; color:var(--ink); border:1px solid var(--line)}
+  .btn-ghost:hover{border-color:var(--accent)}
+  .btn-danger{background:#fff; color:var(--warn); border:1px solid #e3c3ba}
+  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+  .muted{color:var(--ink-soft); font-size:12.5px}
+  .pill{display:inline-block; font-size:11px; font-weight:700; letter-spacing:.04em; padding:3px 9px; border-radius:999px}
+  .pill.open{background:#e7f3ee; color:var(--ok)}
+  .pill.closed{background:#f1ebe9; color:var(--warn)}
+  .hide{display:none !important}
+
+  /* ---------- VAS lines (the signature: tap to drop a googly eye) ---------- */
+  .vas-intro{font-size:13px; color:var(--ink-soft); margin:0 0 6px}
+  .vas{padding:14px 4px 10px; border-bottom:1px solid var(--line-soft)}
+  .vas:last-child{border-bottom:none}
+  .vas .term{font-weight:700; font-size:15.5px; letter-spacing:-.01em; display:flex; align-items:center; gap:8px}
+  .vas .term .done{color:var(--ok); font-size:12px; font-weight:700; opacity:0}
+  .vas.set .term .done{opacity:1}
+  .track-wrap{position:relative; margin:12px 2px 4px; height:34px; touch-action:none; cursor:pointer}
+  .track{position:absolute; top:50%; left:0; right:0; height:3px; transform:translateY(-50%); background:var(--line); border-radius:3px}
+  .track::before,.track::after{content:""; position:absolute; top:-5px; width:2px; height:13px; background:var(--line)}
+  .track::before{left:0} .track::after{right:0}
+  .anchor{position:absolute; top:calc(50% + 12px); font-size:10.5px; letter-spacing:.04em; color:var(--ink-soft); text-transform:uppercase}
+  .anchor.min{left:0} .anchor.max{right:0}
+  .eye-mark{position:absolute; top:50%; width:26px; height:26px; margin-left:-13px; transform:translateY(-50%); opacity:0; transition:opacity .12s; pointer-events:none}
+  .vas.set .eye-mark{opacity:1}
+  .hint{position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:11px; color:#9fb0ba; pointer-events:none}
+  .vas.set .hint{display:none}
+
+  /* sticky submit */
+  .footbar{position:fixed; left:0; right:0; bottom:0; background:rgba(255,255,255,.94); backdrop-filter:blur(8px); border-top:1px solid var(--line); padding:10px 16px; }
+  .footbar .inner{max-width:720px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px}
+  .progress{font-size:13px; color:var(--ink-soft)}
+  .progress b{color:var(--ink)}
+
+  /* status banners */
+  .banner{border-radius:12px; padding:14px 16px; font-size:15px}
+  .banner.wait{background:#eef2f4; color:var(--ink-soft)}
+  .banner.done{background:#e7f3ee; color:var(--ok); font-weight:600}
+  .banner.err{background:#fbeae5; color:var(--warn)}
+
+  /* ---------- admin ---------- */
+  .grid2{display:grid; grid-template-columns:1fr; gap:14px}
+  @media(min-width:860px){ .grid2{grid-template-columns:360px 1fr} }
+  .round-item{display:flex; align-items:center; gap:8px; padding:8px; border:1px solid var(--line-soft); border-radius:10px; margin-bottom:8px}
+  .round-item.active{border-color:var(--accent); background:#f2fafb}
+  .round-item .n{font-weight:800; width:24px; color:var(--accent-deep)}
+  .round-item .lbl{flex:1; font-size:14px}
+  .round-item button{padding:6px 10px; font-size:12.5px}
+  .names{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+  .name-chip{font-size:12px; background:#eef2f4; color:var(--ink-soft); padding:3px 9px; border-radius:999px}
+  .ctrls{display:flex; flex-wrap:wrap; gap:14px 18px; align-items:center; font-size:13px; margin-bottom:6px}
+  .ctrls label{display:flex; align-items:center; gap:6px; cursor:pointer}
+  .legend{display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; font-size:12.5px}
+  .legend .lg{display:flex; align-items:center; gap:6px}
+  .legend .sw{width:12px; height:12px; border-radius:3px}
+  #map{width:100%; height:auto; display:block}
+  table.angles{width:100%; border-collapse:collapse; font-size:13px}
+  table.angles td{padding:4px 6px; border-bottom:1px solid var(--line-soft)}
+  table.angles input{width:64px; padding:5px 6px; border:1px solid var(--line); border-radius:7px; text-align:right}
+  details{margin-top:8px} summary{cursor:pointer; font-size:13px; color:var(--accent-deep); font-weight:600}
+  .agree{font-size:12.5px; color:var(--ink-soft); margin-top:2px}
+  .kpi{font-variant-numeric:tabular-nums}
+  code.k{background:#eef2f4; padding:1px 6px; border-radius:6px; font-size:12px}
+</style>
+</head>
+<body>
+
+<!-- =========================== SCORER VIEW =========================== -->
+<div id="view-score" class="wrap">
+  <header class="top">
+    <div>
+      <div class="brand"><span class="eye">👀</span>QBA Live</div>
+      <div class="sub">Score the googly eyes — do we agree?</div>
+    </div>
+    <a class="mode" href="#admin">Facilitator ›</a>
+  </header>
+
+  <div id="name-card" class="card">
+    <h1>Your name</h1>
+    <p class="lede">So we can draw your scores as one voice in the room. First name is fine.</p>
+    <div style="margin-top:12px" class="row">
+      <input id="name-input" type="text" placeholder="e.g. Gytis" autocomplete="off" style="flex:1; min-width:180px">
+      <button class="btn-primary" id="name-save">Join</button>
+    </div>
+  </div>
+
+  <div id="score-area" class="hide">
+    <div id="status" class="card"></div>
+    <div id="media-slot"></div>
+    <div id="vas-card" class="card hide">
+      <h1 id="round-title">Round</h1>
+      <p class="vas-intro">Tap the line where the object sits between the two ends. One tap drops an eye — drag to fine-tune. There are no numbers on purpose.</p>
+      <div id="vas-list"></div>
+    </div>
+  </div>
+</div>
+
+<div id="footbar" class="footbar hide">
+  <div class="inner">
+    <div class="progress"><b id="prog-n">0</b>/<span id="prog-total">18</span> placed</div>
+    <button class="btn-primary" id="submit-btn" disabled>Submit scores</button>
+  </div>
+</div>
+
+<!-- =========================== ADMIN VIEW =========================== -->
+<div id="view-admin" class="wrap admin hide">
+  <header class="top">
+    <div>
+      <div class="brand"><span class="eye">👀</span>QBA Live — Facilitator</div>
+      <div class="sub">Run the rounds, then reveal the circumplex</div>
+    </div>
+    <a class="mode" href="#">‹ Scorer view</a>
+  </header>
+
+  <div id="admin-gate" class="card">
+    <h1>Facilitator access</h1>
+    <p class="lede">Enter the passphrase to run the session.</p>
+    <div style="margin-top:12px" class="row">
+      <input id="gate-input" type="text" placeholder="passphrase" style="flex:1; min-width:180px">
+      <button class="btn-primary" id="gate-btn">Enter</button>
+    </div>
+  </div>
+
+  <div id="admin-body" class="hide">
+    <div class="grid2">
+      <div>
+        <div class="card">
+          <h2>Rounds</h2>
+          <div id="round-list"></div>
+          <details>
+            <summary>Add / edit a round</summary>
+            <div style="margin-top:10px">
+              <label class="fld">Label (what they're scoring)</label>
+              <input id="new-label" type="text" placeholder="e.g. Stapler with googly eyes">
+              <label class="fld" style="margin-top:8px">Media URL for phones (optional — image/video/YouTube)</label>
+              <input id="new-media" type="url" placeholder="leave blank if watching the screen">
+              <div class="row" style="margin-top:10px">
+                <button class="btn-ghost" id="add-round">Add round</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="card">
+          <h2>Live now</h2>
+          <div id="live-status"><span class="muted">No round started yet.</span></div>
+          <div class="names" id="live-names"></div>
+        </div>
+
+        <div class="card">
+          <h2>Rehearse without phones</h2>
+          <p class="muted">Generate synthetic scorers locally to see the map behave. Does not touch the database.</p>
+          <div class="row" style="margin-top:10px">
+            <button class="btn-ghost" id="demo-btn">Load demo data</button>
+            <button class="btn-ghost" id="demo-clear">Clear demo</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>Consensus map — the QBA circumplex</h2>
+          <div class="ctrls" id="round-toggles"></div>
+          <div class="ctrls">
+            <label><input type="checkbox" id="opt-spokes" checked> Individual voices</label>
+            <label><input type="checkbox" id="opt-rim" checked> Term directions</label>
+            <label><input type="checkbox" id="opt-z"> Normalise scorers (z-score)</label>
+            <button class="btn-ghost" id="export-btn" style="margin-left:auto; padding:6px 12px; font-size:12.5px">Export CSV</button>
+          </div>
+          <svg id="map" viewBox="-1.28 -1.28 2.56 2.56" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QBA circumplex map"></svg>
+          <div class="legend" id="legend"></div>
+          <div class="agree" id="agree"></div>
+          <p class="muted" style="margin-top:10px">Big eye = the group's consensus. Faint spokes = each person's placement pulled toward it; long spokes mean we disagreed. Axes are <b>fixed loadings</b> (a reference model), not PCA fitted to today's data — so a handful of objects that don't cover the whole circumplex still land in a comparable space.</p>
+        </div>
+
+        <div class="card">
+          <details>
+            <summary>Theoretical model — term angles on the circumplex (editable)</summary>
+            <p class="muted" style="margin-top:8px">Each term is a fixed direction. Valence runs left(−)→right(+); arousal runs bottom(low)→top(high). Edit an angle to rotate a term and watch every object move. Swap these for real Welfare&nbsp;Quality / SRUC reference loadings when you have them.</p>
+            <table class="angles" id="angle-table"></table>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+// ═══════════════════════════════════════════════════════════════════════
+//  CONFIG  — edit these three things
+// ═══════════════════════════════════════════════════════════════════════
+
+// 1) Paste YOUR Firebase web config here (Project settings → Your apps → Web).
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+
+// 2) Light gate for the facilitator screen (NOT real security — internal demo only).
+const ADMIN_PASSPHRASE = "googlyeyes";
+
+// 3) The QBA term list + fixed circumplex angles (degrees).
+//    0° = positive valence (right), 90° = high arousal (top).
+const TERM_ANGLES = {
+  Curious:68, Anxious:118, Relaxed:340, Lively:78, Scared:112,
+  Inquisitive:66, Fearful:108, Exploratory:72, Content:15, Tense:132,
+  Aggressive:150, Happy:50, Hesitant:200, Confident:35, Unsure:205,
+  Agitated:122, Tired:268, Calm:320
+};
+const VAS_MAX = 125; // 125 mm VAS, as in the SRUC/Welfare Quality protocol
+
+// ═══════════════════════════════════════════════════════════════════════
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, doc, setDoc, onSnapshot, collection }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+let db=null, firebaseOk=false;
+try {
+  const app = initializeApp(firebaseConfig);
+  db = getFirestore(app);
+  firebaseOk = !String(firebaseConfig.apiKey).includes("YOUR_");
+} catch(e){ console.warn("Firebase not initialised:", e); }
+
+const STATE_DOC = () => doc(db, "qba_state", "current");
+const SCORES_COL = () => collection(db, "qba_scores");
+const scoreId = (round,name) => `${round}__${name.trim().toLowerCase().replace(/[^a-z0-9]+/g,"_")}`;
+
+const TERMS = Object.keys(TERM_ANGLES);
+
+// ---------- shared math: fixed-loadings projection ----------
+function loadings(){ // term -> [valence, arousal] unit vector
+  const L={}; for(const t of TERMS){ const r=TERM_ANGLES[t]*Math.PI/180; L[t]=[Math.cos(r),Math.sin(r)]; } return L;
+}
+// scores: {term:0..125} -> [valence, arousal]
+function project(scores, L, zscore){
+  const vals=TERMS.map(t=>+scores[t]||0);
+  const mean=vals.reduce((a,b)=>a+b,0)/vals.length;
+  let denom=1;
+  if(zscore){ const v=vals.reduce((a,b)=>a+(b-mean)**2,0)/vals.length; denom=Math.sqrt(v)||1; }
+  let x=0,y=0;
+  for(const t of TERMS){ const c=(scores[t]-mean)/denom; x+=c*L[t][0]; y+=c*L[t][1]; }
+  return [x,y];
+}
+
+// ───────────────────────── VIEW ROUTING ─────────────────────────
+const vScore=document.getElementById("view-score");
+const vAdmin=document.getElementById("view-admin");
+const footbar=document.getElementById("footbar");
+function route(){
+  const admin = location.hash.replace("#","")==="admin";
+  vScore.classList.toggle("hide", admin);
+  footbar.classList.toggle("hide", admin || !scoringActive);
+  vAdmin.classList.toggle("hide", !admin);
+  if(admin) initAdmin(); else initScorer();
+}
+window.addEventListener("hashchange", route);
+
+// ═══════════════════════════ SCORER ═══════════════════════════
+let myName = localStorage.getItem("qba_name") || "";
+let curState = null;              // {round,label,mediaUrl,open}
+let marks = {};                   // term -> value 0..125 (or undefined)
+let submittedRound = -1;
+let scoringActive = false;
+let scorerReady=false;
+
+function initScorer(){
+  if(scorerReady) return; scorerReady=true;
+  const nameInput=document.getElementById("name-input");
+  const nameCard=document.getElementById("name-card");
+  const scoreArea=document.getElementById("score-area");
+  nameInput.value=myName;
+  const join=()=>{
+    const v=nameInput.value.trim();
+    if(!v){ nameInput.focus(); return; }
+    myName=v; localStorage.setItem("qba_name",v);
+    nameCard.classList.add("hide"); scoreArea.classList.remove("hide");
+    subscribeState();
+  };
+  document.getElementById("name-save").onclick=join;
+  nameInput.addEventListener("keydown",e=>{ if(e.key==="Enter") join(); });
+  if(myName){ nameCard.classList.add("hide"); scoreArea.classList.remove("hide"); subscribeState(); }
+
+  document.getElementById("submit-btn").onclick=submitScores;
+}
+
+function subscribeState(){
+  if(!firebaseOk){ renderState({round:0,label:"(Firebase not connected — preview only)",open:false}); return; }
+  onSnapshot(STATE_DOC(), snap=>{
+    renderState(snap.exists()? snap.data() : {round:0,open:false,label:"Waiting…"});
+  }, err=>{
+    document.getElementById("status").innerHTML=`<div class="banner err">Can't reach the database. Check the Firebase config &amp; Firestore rules.</div>`;
+  });
+}
+
+function renderState(s){
+  const changedRound = !curState || curState.round!==s.round;
+  curState=s;
+  if(changedRound){ marks={}; submittedRound=-1; buildVAS(); }
+  const status=document.getElementById("status");
+  const vasCard=document.getElementById("vas-card");
+  const mediaSlot=document.getElementById("media-slot");
+  const title=document.getElementById("round-title");
+
+  // media
+  mediaSlot.innerHTML = s.open && s.mediaUrl ? mediaHTML(s.mediaUrl) : "";
+
+  if(!s.open){
+    scoringActive=false; footbar.classList.add("hide"); vasCard.classList.add("hide");
+    status.innerHTML = `<div class="banner wait">⏳ Waiting for the facilitator to start the next round.${s.label?` Up next: <b>${escapeHTML(s.label)}</b>.`:""}</div>`;
+    return;
+  }
+  if(submittedRound===s.round){
+    scoringActive=false; footbar.classList.add("hide"); vasCard.classList.add("hide");
+    status.innerHTML=`<div class="banner done">✓ Your scores are in for <b>${escapeHTML(s.label||("Round "+s.round))}</b>. Sit tight for the next one.</div>`;
+    return;
+  }
+  scoringActive=true; footbar.classList.remove("hide"); vasCard.classList.remove("hide");
+  status.innerHTML=`<div class="banner wait"><span class="pill open">Scoring open</span> &nbsp;Round ${s.round}${s.label?` — <b>${escapeHTML(s.label)}</b>`:""}</div>`;
+  title.textContent = s.label || ("Round "+s.round);
+  updateProgress();
+}
+
+function mediaHTML(url){
+  const u=url.trim();
+  const yt=u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/))([\w-]{11})/);
+  let inner;
+  if(yt){ inner=`<iframe width="100%" height="230" src="https://www.youtube.com/embed/${yt[1]}" frameborder="0" allowfullscreen style="border-radius:10px"></iframe>`; }
+  else if(/\.(mp4|webm|ogg)(\?|$)/i.test(u)){ inner=`<video src="${escapeAttr(u)}" controls playsinline style="width:100%; border-radius:10px"></video>`; }
+  else if(/\.(png|jpe?g|gif|webp|avif)(\?|$)/i.test(u)){ inner=`<img src="${escapeAttr(u)}" alt="object" style="width:100%; border-radius:10px">`; }
+  else { inner=`<a href="${escapeAttr(u)}" target="_blank" rel="noopener">Open the object ↗</a>`; }
+  return `<div class="card">${inner}</div>`;
+}
+
+function buildVAS(){
+  const list=document.getElementById("vas-list"); if(!list) return;
+  list.innerHTML="";
+  for(const term of TERMS){
+    const row=document.createElement("div"); row.className="vas"; row.dataset.term=term;
+    row.innerHTML=`
+      <div class="term">${term}<span class="done">✓ placed</span></div>
+      <div class="track-wrap">
+        <div class="track"></div>
+        <span class="anchor min">Minimum</span>
+        <span class="anchor max">Maximum</span>
+        <span class="hint">tap the line</span>
+        ${eyeSVG()}
+      </div>`;
+    const wrap=row.querySelector(".track-wrap");
+    const eye=row.querySelector(".eye-mark");
+    const place=(clientX)=>{
+      const r=wrap.getBoundingClientRect();
+      let f=(clientX-r.left)/r.width; f=Math.max(0,Math.min(1,f));
+      marks[term]=Math.round(f*VAS_MAX);
+      eye.style.left=(f*100)+"%"; row.classList.add("set");
+      updateProgress();
+    };
+    let dragging=false;
+    wrap.addEventListener("pointerdown",e=>{ dragging=true; wrap.setPointerCapture(e.pointerId); place(e.clientX); });
+    wrap.addEventListener("pointermove",e=>{ if(dragging) place(e.clientX); });
+    wrap.addEventListener("pointerup",()=>{ dragging=false; });
+    wrap.addEventListener("pointercancel",()=>{ dragging=false; });
+    list.appendChild(row);
+  }
+  document.getElementById("prog-total").textContent=TERMS.length;
+  updateProgress();
+}
+
+function updateProgress(){
+  const n=Object.keys(marks).length;
+  const pn=document.getElementById("prog-n"); if(pn) pn.textContent=n;
+  const btn=document.getElementById("submit-btn"); if(btn) btn.disabled=(n<TERMS.length);
+}
+
+async function submitScores(){
+  if(Object.keys(marks).length<TERMS.length) return;
+  const btn=document.getElementById("submit-btn"); btn.disabled=true; btn.textContent="Sending…";
+  try{
+    if(firebaseOk){
+      await setDoc(doc(SCORES_COL(), scoreId(curState.round,myName)),
+        { round:curState.round, name:myName, scores:{...marks}, ts:Date.now() });
+    }
+    submittedRound=curState.round; renderState(curState);
+  }catch(e){
+    document.getElementById("status").innerHTML=`<div class="banner err">Couldn't send: ${escapeHTML(e.message)}. Try again.</div>`;
+  }finally{ btn.textContent="Submit scores"; btn.disabled=false; }
+}
+
+function eyeSVG(){ return `<svg class="eye-mark" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#fff" stroke="#16202a" stroke-width="2.5"/><circle class="pupil" cx="24" cy="24" r="7" fill="#16202a"/></svg>`; }
+function escapeHTML(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function escapeAttr(s){ return escapeHTML(s); }
+
+// ═══════════════════════════ ADMIN ═══════════════════════════
+let adminReady=false, rounds=[], liveState=null, allScores=[], demoScores=[];
+const ROUND_COLORS=["#0e7c86","#b4472b","#5b57b2","#2f7d4f","#c98a1a","#c0397a","#4a7bb0","#7a7d2a"];
+let shownRounds=new Set();
+
+function initAdmin(){
+  if(adminReady) return; adminReady=true;
+  const unlocked = sessionStorage.getItem("qba_admin")==="1";
+  const gate=document.getElementById("admin-gate"), body=document.getElementById("admin-body");
+  const unlock=()=>{ gate.classList.add("hide"); body.classList.remove("hide"); startAdmin(); };
+  if(unlocked){ unlock(); }
+  document.getElementById("gate-btn").onclick=()=>{
+    if(document.getElementById("gate-input").value===ADMIN_PASSPHRASE){ sessionStorage.setItem("qba_admin","1"); unlock(); }
+    else document.getElementById("gate-input").style.borderColor="var(--warn)";
+  };
+  document.getElementById("gate-input").addEventListener("keydown",e=>{ if(e.key==="Enter") document.getElementById("gate-btn").click(); });
+}
+
+function startAdmin(){
+  buildAngleTable();
+  document.getElementById("add-round").onclick=addRound;
+  document.getElementById("demo-btn").onclick=loadDemo;
+  document.getElementById("demo-clear").onclick=()=>{ demoScores=[]; recompute(); };
+  document.getElementById("export-btn").onclick=exportCSV;
+  ["opt-spokes","opt-rim","opt-z"].forEach(id=>document.getElementById(id).addEventListener("change",drawMap));
+
+  if(firebaseOk){
+    onSnapshot(STATE_DOC(), snap=>{ liveState=snap.exists()?snap.data():null; if(liveState?.rounds) rounds=liveState.rounds; renderRounds(); renderLive(); });
+    onSnapshot(SCORES_COL(), snap=>{ allScores=snap.docs.map(d=>d.data()); recompute(); });
+  } else {
+    renderRounds(); renderLive();
+    document.getElementById("live-status").innerHTML=`<span class="banner err" style="display:block">Firebase not connected — the “Live now” panel and phones need a valid config. The demo button still works.</span>`;
+  }
+}
+
+async function pushState(patch){
+  liveState={...(liveState||{round:0,open:false,rounds}), ...patch, rounds};
+  if(firebaseOk) await setDoc(STATE_DOC(), liveState);
+  renderRounds(); renderLive();
+}
+function addRound(){
+  const label=document.getElementById("new-label").value.trim()||`Round ${rounds.length+1}`;
+  const mediaUrl=document.getElementById("new-media").value.trim();
+  rounds.push({n:rounds.length+1,label,mediaUrl});
+  document.getElementById("new-label").value=""; document.getElementById("new-media").value="";
+  pushState({rounds});
+}
+function renderRounds(){
+  const el=document.getElementById("round-list");
+  if(!rounds.length){ el.innerHTML=`<span class="muted">No rounds yet. Add one below — a label like “Stapler with googly eyes”.</span>`; return; }
+  el.innerHTML="";
+  rounds.forEach(r=>{
+    const active=liveState && liveState.round===r.n;
+    const open=active && liveState.open;
+    const item=document.createElement("div"); item.className="round-item"+(active?" active":"");
+    item.innerHTML=`<span class="n">${r.n}</span><span class="lbl">${escapeHTML(r.label)}</span>`;
+    const btn=document.createElement("button");
+    btn.className= open ? "btn-danger" : "btn-primary";
+    btn.textContent = open ? "Stop scoring" : (active ? "Reopen" : "Start round");
+    btn.onclick=()=> pushState({round:r.n, label:r.label, mediaUrl:r.mediaUrl||"", open:!open});
+    item.appendChild(btn);
+    el.appendChild(item);
+  });
+}
+function renderLive(){
+  const st=document.getElementById("live-status"), nm=document.getElementById("live-names");
+  if(!liveState || !liveState.round){ st.innerHTML=`<span class="muted">No round started yet.</span>`; nm.innerHTML=""; return; }
+  const inThis=allScores.filter(s=>s.round===liveState.round);
+  st.innerHTML=`Round ${liveState.round} — <b>${escapeHTML(liveState.label||"")}</b> `+
+    (liveState.open?`<span class="pill open">open</span>`:`<span class="pill closed">closed</span>`)+
+    `<div style="margin-top:6px" class="kpi"><b>${inThis.length}</b> submitted</div>`;
+  nm.innerHTML=inThis.map(s=>`<span class="name-chip">${escapeHTML(s.name)}</span>`).join("");
+}
+
+// ---------- demo data ----------
+function loadDemo(){
+  demoScores=[];
+  const objects=[
+    {label:"Stapler",  profileHi:["Aggressive","Tense","Agitated","Confident"], profileLo:["Calm","Content","Tired"]},
+    {label:"Teapot",   profileHi:["Calm","Content","Relaxed","Tired"],          profileLo:["Aggressive","Agitated","Scared"]},
+    {label:"Toaster",  profileHi:["Curious","Lively","Inquisitive","Happy"],     profileLo:["Tired","Fearful","Hesitant"]},
+    {label:"Mop",      profileHi:["Tired","Hesitant","Unsure","Anxious"],        profileLo:["Lively","Confident","Happy"]},
+    {label:"Kettle",   profileHi:["Anxious","Scared","Tense","Fearful"],         profileLo:["Calm","Relaxed","Confident"]},
+  ];
+  const rng=()=> (Math.random()-.5);
+  objects.forEach((o,idx)=>{
+    const rn=idx+1;
+    if(!rounds.find(r=>r.n===rn)) rounds.push({n:rn,label:o.label+" (demo)",mediaUrl:""});
+    for(let p=0;p<18;p++){
+      const scores={};
+      for(const t of TERMS){
+        let base=45;
+        if(o.profileHi.includes(t)) base=100;
+        if(o.profileLo.includes(t)) base=12;
+        scores[t]=Math.max(0,Math.min(125, base + rng()*38));
+      }
+      demoScores.push({round:rn,name:`demo${p+1}`,scores});
+    }
+  });
+  if(firebaseOk) pushState({rounds}); else renderRounds();
+  recompute();
+}
+
+// ---------- compute + draw ----------
+function allData(){ return [...allScores, ...demoScores]; }
+function recompute(){
+  const data=allData();
+  const rs=[...new Set(data.map(d=>d.round))].sort((a,b)=>a-b);
+  // default: show all rounds
+  const toggles=document.getElementById("round-toggles"); toggles.innerHTML="";
+  rs.forEach((r,i)=>{
+    if(!shownRounds.size) {} // handled below
+  });
+  if(!shownRounds.size || [...shownRounds].some(r=>!rs.includes(r))){ shownRounds=new Set(rs); }
+  rs.forEach((r,i)=>{
+    const id="rt"+r;
+    const lbl=document.createElement("label");
+    const c=ROUND_COLORS[(r-1)%ROUND_COLORS.length];
+    const roundLabel=(rounds.find(x=>x.n===r)||{}).label || ("Round "+r);
+    lbl.innerHTML=`<input type="checkbox" id="${id}" ${shownRounds.has(r)?"checked":""}> <span class="sw" style="width:11px;height:11px;border-radius:3px;display:inline-block;background:${c}"></span> ${escapeHTML(roundLabel)}`;
+    lbl.querySelector("input").addEventListener("change",e=>{ e.target.checked?shownRounds.add(r):shownRounds.delete(r); drawMap(); });
+    toggles.appendChild(lbl);
+  });
+  renderLive(); drawMap();
+}
+
+function computePoints(){
+  const L=loadings();
+  const z=document.getElementById("opt-z").checked;
+  const data=allData().filter(d=>shownRounds.has(d.round));
+  const byRound={};
+  for(const d of data){
+    (byRound[d.round]=byRound[d.round]||[]).push({name:d.name, p:project(d.scores,L,z)});
+  }
+  const out=[];
+  for(const r of Object.keys(byRound).map(Number).sort((a,b)=>a-b)){
+    const pts=byRound[r];
+    const cx=pts.reduce((a,q)=>a+q.p[0],0)/pts.length;
+    const cy=pts.reduce((a,q)=>a+q.p[1],0)/pts.length;
+    const disagree=pts.reduce((a,q)=>a+Math.hypot(q.p[0]-cx,q.p[1]-cy),0)/pts.length;
+    out.push({round:r, consensus:[cx,cy], pts, disagree});
+  }
+  return out;
+}
+
+const SVGNS="http://www.w3.org/2000/svg";
+function el(tag,attrs){ const e=document.createElementNS(SVGNS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); return e; }
+
+function drawMap(){
+  const svg=document.getElementById("map"); svg.innerHTML="";
+  const L=loadings();
+  const groups=computePoints();
+
+  // autoscale so the largest magnitude sits at r≈0.82
+  let maxR=0.001;
+  for(const g of groups){ maxR=Math.max(maxR, Math.hypot(...g.consensus)); for(const q of g.pts) maxR=Math.max(maxR, Math.hypot(...q.p)); }
+  const scale=0.82/maxR;
+  const X=v=>v*scale, Y=v=>-v*scale; // flip y so high arousal = up
+
+  // quadrant tints
+  const quads=[["--q-ph",0,-1,1,1],["--q-nh",-1,-1,1,1],["--q-nl",-1,0,1,1],["--q-pl",0,0,1,1]];
+  const css=getComputedStyle(document.documentElement);
+  svg.appendChild(el("rect",{x:0,y:-1,width:1,height:1,fill:css.getPropertyValue("--q-ph")}));
+  svg.appendChild(el("rect",{x:-1,y:-1,width:1,height:1,fill:css.getPropertyValue("--q-nh")}));
+  svg.appendChild(el("rect",{x:-1,y:0,width:1,height:1,fill:css.getPropertyValue("--q-nl")}));
+  svg.appendChild(el("rect",{x:0,y:0,width:1,height:1,fill:css.getPropertyValue("--q-pl")}));
+
+  // reference circle + axes
+  svg.appendChild(el("circle",{cx:0,cy:0,r:1,fill:"none",stroke:"#cdd6db","stroke-width":0.008}));
+  svg.appendChild(el("circle",{cx:0,cy:0,r:0.5,fill:"none",stroke:"#dbe2e6","stroke-width":0.006}));
+  svg.appendChild(el("line",{x1:-1.05,y1:0,x2:1.05,y2:0,stroke:"#b9c4ca","stroke-width":0.006}));
+  svg.appendChild(el("line",{x1:0,y1:-1.05,x2:0,y2:1.05,stroke:"#b9c4ca","stroke-width":0.006}));
+
+  // axis captions
+  const cap=(x,y,t,anchor)=>{ const e=el("text",{x,y,"text-anchor":anchor||"middle","font-size":0.058,fill:"#4a5a67","font-weight":700,"letter-spacing":".01"}); e.textContent=t; svg.appendChild(e); };
+  cap(1.16,0.02,"positive","start"); cap(-1.16,0.02,"negative","end");
+  cap(0,-1.14,"high arousal"); cap(0,1.17,"low arousal");
+
+  // term-direction rim labels
+  if(document.getElementById("opt-rim").checked){
+    for(const t of TERMS){
+      const a=TERM_ANGLES[t]*Math.PI/180;
+      const rx=Math.cos(a), ry=-Math.sin(a);
+      svg.appendChild(el("line",{x1:rx*0.94,y1:ry*0.94,x2:rx*1.0,y2:ry*1.0,stroke:"#aab6bc","stroke-width":0.004}));
+      const tx=rx*1.06, ty=ry*1.06;
+      const anchor = rx>0.25?"start":(rx<-0.25?"end":"middle");
+      const e=el("text",{x:tx,y:ty+0.018,"text-anchor":anchor,"font-size":0.042,fill:"#7d8b93"});
+      e.textContent=t; svg.appendChild(e);
+    }
+  }
+
+  // groups: spokes, individual dots, consensus eye
+  const showSpokes=document.getElementById("opt-spokes").checked;
+  for(const g of groups){
+    const c=ROUND_COLORS[(g.round-1)%ROUND_COLORS.length];
+    const cx=X(g.consensus[0]), cy=Y(g.consensus[1]);
+    if(showSpokes){
+      for(const q of g.pts){
+        svg.appendChild(el("line",{x1:cx,y1:cy,x2:X(q.p[0]),y2:Y(q.p[1]),stroke:c,"stroke-width":0.004,opacity:0.28}));
+      }
+      for(const q of g.pts){
+        svg.appendChild(el("circle",{cx:X(q.p[0]),cy:Y(q.p[1]),r:0.012,fill:c,opacity:0.55}));
+      }
+    }
+    // consensus googly eye
+    svg.appendChild(el("circle",{cx,cy,r:0.055,fill:"#fff",stroke:c,"stroke-width":0.012}));
+    // pupil points toward the object's own direction (a wink toward its mood)
+    const ang=Math.atan2(g.consensus[1],g.consensus[0]);
+    svg.appendChild(el("circle",{cx:cx+Math.cos(ang)*0.022,cy:cy-Math.sin(ang)*0.022,r:0.022,fill:c}));
+    const lab=el("text",{x:cx,y:cy-0.075,"text-anchor":"middle","font-size":0.05,fill:c,"font-weight":800});
+    lab.textContent=(rounds.find(x=>x.n===g.round)||{}).label || ("R"+g.round);
+    svg.appendChild(lab);
+  }
+
+  // legend + agreement
+  const legend=document.getElementById("legend"), agree=document.getElementById("agree");
+  legend.innerHTML=groups.map(g=>{ const c=ROUND_COLORS[(g.round-1)%ROUND_COLORS.length]; const l=(rounds.find(x=>x.n===g.round)||{}).label||("Round "+g.round); return `<span class="lg"><span class="sw" style="background:${c}"></span>${escapeHTML(l)} <span class="muted">(${g.pts.length})</span></span>`;}).join("");
+  if(groups.length){
+    agree.innerHTML="Disagreement (mean spoke length, smaller = more agreement): "+groups.map(g=>{ const l=(rounds.find(x=>x.n===g.round)||{}).label||("R"+g.round); return `${escapeHTML(l)} <b class="kpi">${(g.disagree*scale).toFixed(2)}</b>`;}).join(" · ");
+  } else { agree.innerHTML=`<span class="muted">No scores yet. Start a round, or hit “Load demo data” to rehearse.</span>`; }
+}
+
+// editable angle table
+function buildAngleTable(){
+  const t=document.getElementById("angle-table"); t.innerHTML="";
+  for(const term of TERMS){
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${term}</td><td style="text-align:right"><input type="number" min="0" max="359" value="${TERM_ANGLES[term]}" data-term="${term}">°</td>`;
+    tr.querySelector("input").addEventListener("input",e=>{ let v=parseFloat(e.target.value); if(isNaN(v))return; TERM_ANGLES[term]=((v%360)+360)%360; drawMap(); });
+    t.appendChild(tr);
+  }
+}
+
+function exportCSV(){
+  const rows=[["round","name",...TERMS,"valence","arousal"]];
+  const L=loadings(); const z=document.getElementById("opt-z").checked;
+  for(const d of allData()){
+    const p=project(d.scores,L,z);
+    rows.push([d.round,d.name,...TERMS.map(t=>Math.round(d.scores[t])),p[0].toFixed(3),p[1].toFixed(3)]);
+  }
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download="qba_scores.csv"; a.click();
+}
+
+// go
+route();
+</script>
+</body>
+</html>
